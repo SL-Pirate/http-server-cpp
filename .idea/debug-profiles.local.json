@@ -1,0 +1,9 @@
+{
+  "debug-profiles": [
+    {
+      "id": "a7798a95-3772-4886-9872-d6f1eea8fc81",
+      "type": "lldb",
+      "name": "LLDB"
+    }
+  ]
+}
