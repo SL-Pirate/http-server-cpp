@@ -1,5 +1,5 @@
 [requires]
-asio/1.38.2
+boost/1.91.0
 
 [generators]
 CMakeDeps

@@ -5,17 +5,21 @@
 #include "models/http_request.hpp"
 
 #include <filesystem>
-#include <sstream>
 #include <string>
+#include <vector>
+#include <boost/algorithm/string.hpp>
 
-HttpRequest::HttpRequest(const std::string& request) {
-    std::istringstream string_stream(request);
-    std::string first_line;
-    std::getline(string_stream, first_line);
-    std::istringstream first_line_stream(first_line);
-    std::string _path;
-    for (int i = 0; i < 2; i++) {
-        std::getline(first_line_stream, _path, ' ');
+HttpRequest::HttpRequest(const std::string &request) {
+    std::vector<std::string> lines;
+    boost::split(lines, request, boost::is_any_of("\n"));
+    std::vector<std::string> line_1_items;
+    boost::split(line_1_items, lines[0], boost::is_any_of(" "));
+    this->path = std::filesystem::current_path().string() + line_1_items[1];
+    path.pop_back();    // removing trailing /
+    this->method = HttpMethod::toHttpMethod(line_1_items[0]);
+
+    // protecting against path escalation
+    if (path.contains("..")) {
+        boost::replace_all(path, "..", "");
     }
-    this->path =  std::filesystem::current_path().string() + _path;
 }

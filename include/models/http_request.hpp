@@ -6,8 +6,11 @@
 
 #include <string>
 
+#include "http_methods.hpp"
+
 struct HttpRequest {
     std::string path;
+    HttpMethod::Method method;
 
-    explicit HttpRequest(const std::string& request);
+    explicit HttpRequest(const std::string &request);
 };
