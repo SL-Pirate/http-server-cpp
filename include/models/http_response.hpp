@@ -15,7 +15,6 @@ enum class Method;
 template<typename T>
 class HttpResponse {
 protected:
-    int pointer = 0;
     int meta_written = 0;
     bool is_meta_written = false;
     bool _is_closed = false;
@@ -45,10 +44,12 @@ public:
 
     virtual ~HttpResponse() = default;
 
-    virtual int to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) = 0;
+    virtual long to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) = 0;
 };
 
 class TextHttpResponse : public HttpResponse<std::string> {
+    int pointer = 0;
+
 public:
     TextHttpResponse(
         const HttpStatus::Code status_code,
@@ -57,10 +58,10 @@ public:
     ) : HttpResponse(status_code, headers, body) {
     }
 
-    int to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) override;
+    long to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) override;
 };
 
-class FileHttpResponse : HttpResponse<std::ifstream> {
+class FileHttpResponse : public HttpResponse<std::ifstream> {
 public:
     FileHttpResponse(
         const HttpStatus::Code status_code,
@@ -69,29 +70,5 @@ public:
     ) : HttpResponse(status_code, headers, body) {
     }
 
-    int to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) override;
+    long to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) override;
 };
-
-// class BinaryHttpResponse : HttpResponse<std::pmr::vector<std::byte> > {
-// public:
-//     BinaryHttpResponse(
-//         const HttpStatus::Code status_code,
-//         const std::unordered_map<std::string, std::string> &headers,
-//         const std::shared_ptr<std::pmr::vector<std::byte> > &body
-//     ) : HttpResponse(status_code, headers, body) {
-//     }
-//
-//     std::ostream to_stream() const override;
-// };
-
-// class StreamHttpResponse : HttpResponse<std::istream> {
-// public:
-//     StreamHttpResponse(
-//         const HttpStatus::Code status_code,
-//         const std::unordered_map<std::string, std::string> &headers,
-//         const std::shared_ptr<std::istream> &body
-//     ) : HttpResponse(status_code, headers, body) {
-//     }
-//
-//     std::ostream to_stream() const override;
-// };

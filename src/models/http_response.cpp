@@ -5,7 +5,6 @@
 #include "models/http_response.hpp"
 
 #include <fstream>
-#include <iostream>
 
 template<typename T>
 // ReSharper disable once CppMemberFunctionMayBeStatic
@@ -62,12 +61,11 @@ int HttpResponse<T>::write_meta(const std::shared_ptr<std::array<char, BUFFER_SI
     return meta_written;
 }
 
-int TextHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) {
+long TextHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) {
     if (is_closed()) return 0;
 
     if (!is_meta_written) {
-        const auto written = write_meta(buffer);
-        return written;
+        return write_meta(buffer);
     }
 
     if (body == nullptr) {
@@ -89,16 +87,21 @@ int TextHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_SI
     return this->pointer;
 }
 
-int FileHttpResponse::to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) {
+long FileHttpResponse::to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) {
     if (is_closed()) return 0;
 
-    const auto written = write_meta(buffer);
-    if (!is_meta_written) return written;
+    if (!is_meta_written) {
+        return write_meta(buffer);
+    }
 
     if (body == nullptr || !body->is_open()) {
         _is_closed = true;
         return 0;
     }
 
-    return 0;
+    body->read(buffer->data(), BUFFER_SIZE - 1); // BUFFER_SIZE -1 for leaving space for the EoF
+
+    if (body->gcount() <= 0) _is_closed = true;
+
+    return body->gcount();
 }

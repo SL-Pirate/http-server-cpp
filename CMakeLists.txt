@@ -5,14 +5,24 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 PROJECT(http-server)
 
+include(FetchContent)
+
 file(GLOB_RECURSE sources src/*.cpp)
 
 add_executable(http-server ${sources})
 
 target_include_directories(http-server PUBLIC include)
 
+FetchContent_Declare(
+        MimeTypes
+        GIT_REPOSITORY https://github.com/lasselukkari/MimeTypes.git
+)
+
+FetchContent_MakeAvailable(MimeTypes)
+
 find_package(Boost REQUIRED)
 
 target_link_libraries(http-server PUBLIC
         Boost::boost
+        MimeTypes
 )

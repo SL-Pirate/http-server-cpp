@@ -7,6 +7,7 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include "http_server.hpp"
+#include "MimeTypes.h"
 #include "models/http_response.hpp"
 #include "boost/beast/http.hpp"
 
@@ -16,21 +17,29 @@ static asio::thread_pool fs_pool(10);
 
 static std::optional<std::vector<DirectoryListing> > listDir(const std::filesystem::path &dir);
 
+static std::optional<std::string> get_mimetype(const std::string &path);
+
 asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest request) {
-    std::ifstream file(request.path, std::ios::in);
-    auto buffer = new char[BUFFER_SIZE + 1];
+    auto file = std::make_shared<std::ifstream>(request.path, std::ios::in);
+    auto buf = std::make_shared<std::array<char, BUFFER_SIZE> >();
 
     if (!std::filesystem::is_directory(request.path)) {
-        if (file.is_open()) {
-            while (file.read(buffer, BUFFER_SIZE) || file.gcount() > 0) {
-                auto read = file.gcount();
-                if (buffer == nullptr) break;
-                co_await asio::async_write(socket, asio::buffer(buffer, read), asio::use_awaitable);
-            }
+        auto headers = std::unordered_map<std::string, std::string>{};
+        headers[http::to_string(http::field::content_length)] =
+                std::to_string(std::filesystem::file_size(request.path));
+        headers[http::to_string(http::field::content_disposition)] =
+                "inline; filename=\"" + std::filesystem::path(request.path).filename().string() + "\"";
+        if (auto mime = get_mimetype(request.path)) {
+            headers[http::to_string(http::field::content_type)] = mime.value();
+        }
+        auto response = FileHttpResponse(HttpStatus::OK, headers, file);
+        while (!response.is_closed()) {
+            const auto n = response.to_stream(buf);
+            co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
         }
     } else {
         auto dir_template = std::string(raw_directory_template, sizeof(raw_directory_template));
-        if (request.path == "/") {
+        if (request.path == std::filesystem::current_path().string()) {
             replace_all(dir_template, "{{back}}", "");
         } else {
             replace_all(dir_template, "{{back}}", "<a class='back' href='..'>&larr; Back</a>");
@@ -76,14 +85,11 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
             std::make_shared<std::string>(dir_template)
         );
 
-        auto buf = std::make_shared<std::array<char, BUFFER_SIZE> >();
         while (!response.is_closed()) {
             const auto n = response.to_stream(buf);
             co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
         }
     }
-
-    delete[] buffer;
 }
 
 std::optional<std::vector<DirectoryListing> > listDir(const std::filesystem::path &dir) {
@@ -96,7 +102,7 @@ std::optional<std::vector<DirectoryListing> > listDir(const std::filesystem::pat
     std::vector<DirectoryListing> list;
 
     for (const std::filesystem::directory_entry &entry: std::filesystem::directory_iterator(dir, ec)) {
-        std::string name = entry.path().filename().string();
+        const std::string name = entry.path().filename().string();
 
         if (entry.is_directory()) {
             list.push_back(DirectoryListing{true, name});
@@ -106,4 +112,13 @@ std::optional<std::vector<DirectoryListing> > listDir(const std::filesystem::pat
     }
 
     return list;
+}
+
+std::optional<std::string> get_mimetype(const std::string &path) {
+    auto mime = MimeTypes::getType(path.c_str());
+    if (mime == nullptr) {
+        return std::nullopt;
+    }
+
+    return mime;
 }
