@@ -73,7 +73,7 @@ long TextHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_S
         return 0;
     }
 
-    if (pointer <= body->size()) {
+    if (pointer < body->size()) {
         for (int i = 0; i < BUFFER_SIZE; i++) {
             if (pointer >= this->body->size()) return pointer % BUFFER_SIZE;
             (*buffer)[i] = this->body->at(pointer++);
