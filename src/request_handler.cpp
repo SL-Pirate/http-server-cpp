@@ -14,7 +14,7 @@ asio::awaitable<void> request_handler(asio::ip::tcp::socket socket) {
     try {
         while (true) {
             const std::size_t n = co_await socket.async_read_some(asio::buffer(buffer), asio::use_awaitable);
-            req_raw->assign(buffer.begin(), buffer.begin() + n);
+            req_raw->insert(req_raw->end(), buffer.begin(), buffer.begin() + n);
             buffer.fill('\0');
             if (BUFFER_SIZE > n || 0 > n) break;
         }
