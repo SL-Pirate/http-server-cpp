@@ -34,6 +34,21 @@ cmake --build .
 
 The binary is at `build/http-server`.
 
+### macOS
+
+On macOS, Boost must be built without Boost.Cobalt. Add this to your Conan profile:
+
+```ini
+[options]
+boost/*:without_cobalt=True
+```
+
+Or pass it on the command line:
+
+```sh
+conan install . --build=missing -o "boost/*:without_cobalt=True"
+```
+
 ## Usage
 
 ```sh
