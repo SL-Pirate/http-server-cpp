@@ -21,7 +21,9 @@ int main(const int argc, char *argv[]) {
     }
 
     asio::io_context loop;
-    asio::co_spawn(loop, http_server(server_port), asio::detached);
+    asio::co_spawn(loop, http_server(server_port), [](const std::exception_ptr &e) {
+        if (e != nullptr) std::rethrow_exception(e);
+    });
     loop.run();
 }
 
