@@ -2,17 +2,32 @@
 
 #include "http_server.hpp"
 
+#include <CLI/CLI.hpp>
+
 using namespace boost;
 
-int main() {
+int main(const int argc, char *argv[]) {
+    CLI::App app{"http-server"};
+    int server_port = DEFAULT_SERVER_PORT;
+    std::string path;
+
+    app.add_option("-p,--port", server_port, "port number");
+    app.add_option("path", path, "path to serve");
+
+    CLI11_PARSE(app, argc, argv);
+
+    if (!path.empty()) {
+        cwd = std::filesystem::canonical(path);
+    }
+
     asio::io_context loop;
-    asio::co_spawn(loop, http_server(), asio::detached);
+    asio::co_spawn(loop, http_server(server_port), asio::detached);
     loop.run();
 }
 
-asio::awaitable<void> http_server() {
+asio::awaitable<void> http_server(const int server_port) {
     const auto executor = co_await asio::this_coro::executor;
-    const auto endpoint = asio::ip::tcp::endpoint(asio::ip::tcp::v6(), SERVER_PORT);
+    const auto endpoint = asio::ip::tcp::endpoint(asio::ip::tcp::v6(), server_port);
     asio::ip::tcp::acceptor acceptor(executor);
     acceptor.open(endpoint.protocol());
     acceptor.set_option(asio::ip::v6_only(false));
@@ -20,7 +35,8 @@ asio::awaitable<void> http_server() {
     acceptor.bind(endpoint);
     acceptor.listen();
 
-    std::cout << "Http server listening in port " << SERVER_PORT << std::endl;
+    std::cout << "Http server listening in port " << server_port << " serving files under " << cwd <<
+            std::endl;
 
     for (;;) {
         asio::ip::tcp::socket socket = co_await acceptor.async_accept(asio::use_awaitable);

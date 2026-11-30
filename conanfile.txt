@@ -1,5 +1,6 @@
 [requires]
 boost/1.91.0
+cli11/2.7.2
 zlib/1.4
 
 [generators]

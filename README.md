@@ -2,7 +2,7 @@
 
 A small static file server written in C++26. It uses Boost.Asio coroutines.
 
-It serves the directory you start it from. This is a learning project, not a production server.
+It serves the current directory by default, or a path you give it. This is a learning project, not a production server.
 
 ## Features
 
@@ -20,7 +20,7 @@ It serves the directory you start it from. This is a learning project, not a pro
 
 Dependencies:
 
-- Boost 1.91.0 and zlib, installed by Conan
+- Boost 1.91.0, CLI11 and zlib, installed by Conan
 - [MimeTypes](https://github.com/lasselukkari/MimeTypes), fetched by CMake
 
 ## Build
@@ -32,26 +32,39 @@ cmake .. -DCMAKE_TOOLCHAIN_FILE="Release/generators/conan_toolchain.cmake" -DCMA
 cmake --build .
 ```
 
-The binary is at `build/Release/http-server`.
+The binary is at `build/http-server`.
 
 ## Usage
 
-Run the binary from the directory you want to serve:
-
 ```sh
-cd /path/to/files
-/path/to/http-server
+http-server [OPTIONS] [path]
 ```
 
-Then open <http://localhost:8080>.
+| Argument       | Default           | Meaning                |
+|----------------|-------------------|------------------------|
+| `path`         | current directory | Directory to serve     |
+| `-p`, `--port` | `8080`            | Port to listen on      |
+| `-h`, `--help` |                   | Print help and exit    |
+
+Examples:
+
+```sh
+# serve the current directory on port 8080
+http-server
+
+# serve another directory on port 3000
+http-server -p 3000 /path/to/files
+```
+
+Then open <http://localhost:8080> (or the port you chose).
 
 ## Configuration
 
-Settings are compile-time constants in `include/http_server.hpp`:
+Other settings are compile-time constants in `include/http_server.hpp`:
 
 | Constant               | Default | Meaning                               |
 |------------------------|---------|---------------------------------------|
-| `SERVER_PORT`          | `8080`  | Port to listen on                     |
+| `DEFAULT_SERVER_PORT`  | `8080`  | Port used when `--port` is not given  |
 | `BUFFER_SIZE`          | `4096`  | Read/write buffer size in bytes       |
 | `MIN_COMPRESSION_SIZE` | `1024`  | Smaller responses are not compressed  |
 

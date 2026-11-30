@@ -81,7 +81,7 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
         }
     } else if (std::filesystem::is_directory(request.path) && file->is_open()) {
         auto dir_template = std::string(raw_directory_template, sizeof(raw_directory_template));
-        if (request.path == std::filesystem::current_path().string()) {
+        if (request.path == cwd) {
             replace_all(dir_template, "{{back}}", "");
         } else {
             replace_all(dir_template, "{{back}}", "<a class='back' href='..'>&larr; Back</a>");
