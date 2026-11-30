@@ -4,12 +4,17 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <boost/algorithm/string/classification.hpp>
 #include <boost/algorithm/string/replace.hpp>
+#include <boost/algorithm/string/split.hpp>
+#include <boost/algorithm/string/trim.hpp>
 
 #include "http_server.hpp"
 #include "MimeTypes.h"
 #include "models/http_response.hpp"
 #include "boost/beast/http.hpp"
+#include "compression/compression.hpp"
 
 namespace http = beast::http;
 
@@ -22,22 +27,59 @@ static std::optional<std::string> get_mimetype(const std::string &path);
 asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest request) {
     auto file = std::make_shared<std::ifstream>(request.path, std::ios::in);
     auto buf = std::make_shared<std::array<char, BUFFER_SIZE> >();
+    std::vector<std::string> accept_encodings;
+    split(accept_encodings, request.headers[http::field::accept_encoding], is_any_of(","));
+    std::ranges::for_each(accept_encodings, [](std::string &item) {
+        to_lower(item);
+        trim(item);
+    });
+    auto compressor = Compressor::factory(
+        accept_encodings,
+        [&socket](
+            const unsigned char *buffer,
+            const std::size_t n
+        ) -> asio::awaitable<void> {
+            co_await asio::async_write(socket, asio::buffer(std::format("{:x}\r\n", n)), asio::use_awaitable);
+            co_await asio::async_write(
+                socket,
+                asio::buffer(buffer, n),
+                asio::use_awaitable
+            );
+            co_await asio::async_write(socket, asio::buffer("\r\n", 2), asio::use_awaitable);
+        }
+    );
 
-    if (!std::filesystem::is_directory(request.path)) {
+    if (!std::filesystem::is_directory(request.path) && file->is_open()) {
         auto headers = std::unordered_map<std::string, std::string>{};
-        headers[http::to_string(http::field::content_length)] =
-                std::to_string(std::filesystem::file_size(request.path));
+        auto content_len = std::filesystem::file_size(request.path);
+        auto mime = get_mimetype(request.path);
+        auto can_compress = compressor != nullptr && Compressor::can_compress(mime.value_or(""), content_len);
+        if (can_compress) {
+            headers[http::to_string(http::field::content_encoding)] = compressor->get_algorithm_name().value();
+            headers[http::to_string(http::field::transfer_encoding)] = "chunked";
+        } else {
+            headers[http::to_string(http::field::content_length)] = std::to_string(content_len);
+        }
         headers[http::to_string(http::field::content_disposition)] =
                 "inline; filename=\"" + std::filesystem::path(request.path).filename().string() + "\"";
-        if (auto mime = get_mimetype(request.path)) {
+        if (mime.has_value()) {
             headers[http::to_string(http::field::content_type)] = mime.value();
         }
         auto response = FileHttpResponse(HttpStatus::OK, headers, file);
         while (!response.is_closed()) {
             const auto n = response.to_stream(buf);
-            co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
+            if (can_compress && response.get_writing_status() != WRITING_META) {
+                co_await compressor->compress(*buf, n);
+            } else {
+                co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
+            }
         }
-    } else {
+
+        if (can_compress) {
+            co_await compressor->flush();
+            co_await asio::async_write(socket, asio::buffer("0\r\n\r\n"), asio::use_awaitable);
+        }
+    } else if (std::filesystem::is_directory(request.path) && file->is_open()) {
         auto dir_template = std::string(raw_directory_template, sizeof(raw_directory_template));
         if (request.path == std::filesystem::current_path().string()) {
             replace_all(dir_template, "{{back}}", "");
@@ -46,38 +88,38 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
         }
 
         replace_all(dir_template, "{{title}}", request.path);
-        if (auto listing = listDir(request.path); !listing.has_value()) {
-            auto response = TextHttpResponse(
-                HttpStatus::NotFound,
-                std::unordered_map<std::string, std::string>{},
-                std::make_shared<std::string>(HttpStatus::reasonPhrase(HttpStatus::NotFound))
-            );
-        } else {
-            auto dirs = std::string();
-            for (const auto &item: listing.value()) {
-                std::string item_class;
-                if (item.is_directory) {
-                    item_class = "dir";
-                } else {
-                    item_class = "file";
-                }
-
-                dirs
-                        .append("<li class='")
-                        .append(item_class)
-                        .append("'><a href='")
-                        .append(item.directory_or_filename)
-                        .append("/'>")
-                        .append(item.directory_or_filename)
-                        .append("</a></li>\n");
+        auto listing = listDir(request.path);
+        auto dirs = std::string();
+        // ReSharper disable once CppUseStructuredBinding
+        for (const auto &item: listing.value()) {
+            std::string item_class;
+            if (item.is_directory) {
+                item_class = "dir";
+            } else {
+                item_class = "file";
             }
 
-            replace_all(dir_template, "{{dirs}}", dirs);
+            dirs
+                    .append("<li class='")
+                    .append(item_class)
+                    .append("'><a href='")
+                    .append(item.directory_or_filename)
+                    .append("/'>")
+                    .append(item.directory_or_filename)
+                    .append("</a></li>\n");
         }
+
+        replace_all(dir_template, "{{dirs}}", dirs);
 
         auto headers = std::unordered_map<std::string, std::string>{};
         headers[http::to_string(http::field::content_type)] = "text/html; charset=utf-8";
-        headers[http::to_string(http::field::content_length)] = std::to_string(dir_template.size());
+        auto can_compress = compressor != nullptr && Compressor::can_compress("text/html", dir_template.size());
+        if (can_compress) {
+            headers[http::to_string(http::field::content_encoding)] = compressor->get_algorithm_name().value();
+            headers[http::to_string(http::field::transfer_encoding)] = "chunked";
+        } else {
+            headers[http::to_string(http::field::content_length)] = std::to_string(dir_template.size());
+        }
 
         auto response = TextHttpResponse(
             HttpStatus::OK,
@@ -85,6 +127,25 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
             std::make_shared<std::string>(dir_template)
         );
 
+        while (!response.is_closed()) {
+            const auto n = response.to_stream(buf);
+            if (can_compress && response.get_writing_status() != WRITING_META) {
+                co_await compressor->compress(*buf, n);
+            } else {
+                co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
+            }
+        }
+
+        if (can_compress) {
+            co_await compressor->flush();
+            co_await asio::async_write(socket, asio::buffer("0\r\n\r\n"), asio::use_awaitable);
+        }
+    } else {
+        auto response = TextHttpResponse(
+            HttpStatus::NotFound,
+            std::unordered_map<std::string, std::string>{},
+            nullptr
+        );
         while (!response.is_closed()) {
             const auto n = response.to_stream(buf);
             co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);

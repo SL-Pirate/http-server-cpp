@@ -38,6 +38,7 @@ void HttpResponse<T>::write_string(const std::shared_ptr<std::vector<char> > &bu
 
 template<typename T>
 int HttpResponse<T>::write_meta(const std::shared_ptr<std::array<char, BUFFER_SIZE> > &buffer) {
+    writing_status = WRITING_META;
     if (is_meta_written) return 0;
     if (this->meta == nullptr) {
         this->meta = generate_meta();
@@ -68,7 +69,10 @@ long TextHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_S
         return write_meta(buffer);
     }
 
+    writing_status = WRITING_BODY;
+
     if (body == nullptr) {
+        writing_status = WRITING_COMPLETE;
         _is_closed = true;
         return 0;
     }
@@ -78,30 +82,36 @@ long TextHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_S
             if (pointer >= this->body->size()) return pointer % BUFFER_SIZE;
             (*buffer)[i] = this->body->at(pointer++);
             if (pointer % BUFFER_SIZE >= BUFFER_SIZE - 1) {
-                return BUFFER_SIZE;
+                return i + 1;
             }
         }
     }
 
+    writing_status = WRITING_COMPLETE;
     _is_closed = true;
-    return this->pointer;
+    return 0;
 }
 
-long FileHttpResponse::to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) {
+long FileHttpResponse::to_stream(const std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) {
     if (is_closed()) return 0;
 
     if (!is_meta_written) {
         return write_meta(buffer);
     }
 
+    writing_status = WRITING_BODY;
     if (body == nullptr || !body->is_open()) {
+        writing_status = WRITING_COMPLETE;
         _is_closed = true;
         return 0;
     }
 
     body->read(buffer->data(), BUFFER_SIZE - 1); // BUFFER_SIZE -1 for leaving space for the EoF
 
-    if (body->gcount() <= 0) _is_closed = true;
+    if (body->gcount() <= 0) {
+        writing_status = WRITING_COMPLETE;
+        _is_closed = true;
+    }
 
     return body->gcount();
 }

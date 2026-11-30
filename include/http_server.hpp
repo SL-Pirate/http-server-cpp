@@ -5,7 +5,8 @@
 #include "models/http_request.hpp"
 
 #define SERVER_PORT 8080
-#define BUFFER_SIZE 1024
+#define BUFFER_SIZE 4096
+#define MIN_COMPRESSION_SIZE 1024
 
 using namespace boost;
 

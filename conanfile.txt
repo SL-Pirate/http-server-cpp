@@ -1,8 +1,10 @@
 [requires]
 boost/1.91.0
+zlib/1.4
 
 [generators]
 CMakeDeps
+CMakeConfigDeps
 CMakeToolchain
 
 [layout]

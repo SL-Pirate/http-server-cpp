@@ -21,8 +21,10 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(MimeTypes)
 
 find_package(Boost REQUIRED)
+find_package(ZLIB REQUIRED)
 
 target_link_libraries(http-server PUBLIC
         Boost::boost
         MimeTypes
+        ZLIB::ZLIB
 )

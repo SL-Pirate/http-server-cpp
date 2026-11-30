@@ -12,10 +12,16 @@
 
 enum class Method;
 
+#define WRITING_NONE 0
+#define WRITING_META 1
+#define WRITING_BODY 2
+#define WRITING_COMPLETE 3
+
 template<typename T>
 class HttpResponse {
 protected:
     int meta_written = 0;
+    int writing_status = WRITING_NONE;
     bool is_meta_written = false;
     bool _is_closed = false;
     std::shared_ptr<std::vector<char> > meta = nullptr;
@@ -45,6 +51,10 @@ public:
     virtual ~HttpResponse() = default;
 
     virtual long to_stream(std::shared_ptr<std::array<char, BUFFER_SIZE> > buffer) = 0;
+
+    int get_writing_status() const {
+        return writing_status;
+    }
 };
 
 class TextHttpResponse : public HttpResponse<std::string> {
