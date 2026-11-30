@@ -27,8 +27,9 @@ Dependencies:
 
 ```sh
 conan install . --build=missing
-cmake --preset conan-release
-cmake --build --preset conan-release
+cd build
+cmake .. -DCMAKE_TOOLCHAIN_FILE="Release/generators/conan_toolchain.cmake" -DCMAKE_BUILD_TYPE="release"
+cmake --build .
 ```
 
 The binary is at `build/Release/http-server`.
