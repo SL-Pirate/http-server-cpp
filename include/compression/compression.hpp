@@ -10,7 +10,7 @@
 
 class Compressor {
 public:
-    using Sink = std::function<asio::awaitable<void>(const unsigned char *, std::size_t)>;
+    using Sink = std::function<boost::asio::awaitable<void>(const unsigned char *, std::size_t)>;
 
 protected:
     Compressor() = default;
@@ -24,7 +24,7 @@ public:
 
     [[nodiscard]] virtual std::optional<std::string> get_algorithm_name() const = 0;
 
-    virtual asio::awaitable<void> compress(std::array<char, BUFFER_SIZE> input_buffer, std::size_t n) = 0;
+    virtual boost::asio::awaitable<void> compress(std::array<char, BUFFER_SIZE> input_buffer, std::size_t n) = 0;
 
-    virtual asio::awaitable<void> flush() = 0;
+    virtual boost::asio::awaitable<void> flush() = 0;
 };

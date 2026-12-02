@@ -16,36 +16,37 @@
 #include "boost/beast/http.hpp"
 #include "compression/compression.hpp"
 
-namespace http = beast::http;
+namespace http = boost::beast::http;
 
-static asio::thread_pool fs_pool(10);
+static boost::asio::thread_pool fs_pool(10);
 
 static std::optional<std::vector<DirectoryListing> > listDir(const std::filesystem::path &dir);
 
 static std::optional<std::string> get_mimetype(const std::string &path);
 
-asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest request) {
+boost::asio::awaitable<void> response_handler(boost::asio::ip::tcp::socket socket, HttpRequest request) {
     auto file = std::make_shared<std::ifstream>(request.path, std::ios::in);
     auto buf = std::make_shared<std::array<char, BUFFER_SIZE> >();
     std::vector<std::string> accept_encodings;
-    split(accept_encodings, request.headers[http::field::accept_encoding], is_any_of(","));
+    boost::split(accept_encodings, request.headers[http::field::accept_encoding], boost::is_any_of(","));
     std::ranges::for_each(accept_encodings, [](std::string &item) {
-        to_lower(item);
-        trim(item);
+        boost::to_lower(item);
+        boost::trim(item);
     });
-    auto compressor = Compressor::factory(
+    std::unique_ptr<Compressor> compressor;
+    compressor = Compressor::factory(
         accept_encodings,
         [&socket](
             const unsigned char *buffer,
             const std::size_t n
-        ) -> asio::awaitable<void> {
-            co_await asio::async_write(socket, asio::buffer(std::format("{:x}\r\n", n)), asio::use_awaitable);
-            co_await asio::async_write(
+        ) -> boost::asio::awaitable<void> {
+            co_await async_write(socket, boost::asio::buffer(std::format("{:x}\r\n", n)), boost::asio::use_awaitable);
+            co_await async_write(
                 socket,
-                asio::buffer(buffer, n),
-                asio::use_awaitable
+                boost::asio::buffer(buffer, n),
+                boost::asio::use_awaitable
             );
-            co_await asio::async_write(socket, asio::buffer("\r\n", 2), asio::use_awaitable);
+            co_await async_write(socket, boost::asio::buffer("\r\n", 2), boost::asio::use_awaitable);
         }
     );
 
@@ -71,23 +72,23 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
             if (can_compress && response.get_writing_status() != WRITING_META) {
                 co_await compressor->compress(*buf, n);
             } else {
-                co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
+                co_await async_write(socket, boost::asio::buffer(buf->data(), n), boost::asio::use_awaitable);
             }
         }
 
         if (can_compress) {
             co_await compressor->flush();
-            co_await asio::async_write(socket, asio::buffer("0\r\n\r\n"), asio::use_awaitable);
+            co_await async_write(socket, boost::asio::buffer("0\r\n\r\n"), boost::asio::use_awaitable);
         }
     } else if (std::filesystem::is_directory(request.path) && file->is_open()) {
         auto dir_template = std::string(raw_directory_template, sizeof(raw_directory_template));
         if (request.path == cwd) {
-            replace_all(dir_template, "{{back}}", "");
+            boost::replace_all(dir_template, "{{back}}", "");
         } else {
-            replace_all(dir_template, "{{back}}", "<a class='back' href='..'>&larr; Back</a>");
+            boost::replace_all(dir_template, "{{back}}", "<a class='back' href='..'>&larr; Back</a>");
         }
 
-        replace_all(dir_template, "{{title}}", request.path);
+        boost::replace_all(dir_template, "{{title}}", request.path);
         auto listing = listDir(request.path);
         auto dirs = std::string();
         // ReSharper disable once CppUseStructuredBinding
@@ -109,7 +110,7 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
                     .append("</a></li>\n");
         }
 
-        replace_all(dir_template, "{{dirs}}", dirs);
+        boost::replace_all(dir_template, "{{dirs}}", dirs);
 
         auto headers = std::unordered_map<std::string, std::string>{};
         headers[http::to_string(http::field::content_type)] = "text/html; charset=utf-8";
@@ -132,13 +133,13 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
             if (can_compress && response.get_writing_status() != WRITING_META) {
                 co_await compressor->compress(*buf, n);
             } else {
-                co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
+                co_await async_write(socket, boost::asio::buffer(buf->data(), n), boost::asio::use_awaitable);
             }
         }
 
         if (can_compress) {
             co_await compressor->flush();
-            co_await asio::async_write(socket, asio::buffer("0\r\n\r\n"), asio::use_awaitable);
+            co_await async_write(socket, boost::asio::buffer("0\r\n\r\n"), boost::asio::use_awaitable);
         }
     } else {
         auto response = TextHttpResponse(
@@ -148,7 +149,7 @@ asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest
         );
         while (!response.is_closed()) {
             const auto n = response.to_stream(buf);
-            co_await asio::async_write(socket, asio::buffer(buf->data(), n), asio::use_awaitable);
+            co_await async_write(socket, boost::asio::buffer(buf->data(), n), boost::asio::use_awaitable);
         }
     }
 }

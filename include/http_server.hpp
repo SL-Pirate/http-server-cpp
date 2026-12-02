@@ -9,13 +9,11 @@
 #define BUFFER_SIZE 4096
 #define MIN_COMPRESSION_SIZE 1024
 
-using namespace boost;
+boost::asio::awaitable<void> http_server(int server_port);
 
-asio::awaitable<void> http_server(int server_port);
+boost::asio::awaitable<void> request_handler(boost::asio::ip::tcp::socket socket);
 
-asio::awaitable<void> request_handler(asio::ip::tcp::socket socket);
-
-asio::awaitable<void> response_handler(asio::ip::tcp::socket socket, HttpRequest request);
+boost::asio::awaitable<void> response_handler(boost::asio::ip::tcp::socket socket, HttpRequest request);
 
 inline std::string cwd = std::filesystem::current_path().string();
 

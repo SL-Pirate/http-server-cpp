@@ -7,13 +7,13 @@
 #include "http_server.hpp"
 #include "models/http_request.hpp"
 
-asio::awaitable<void> request_handler(asio::ip::tcp::socket socket) {
+boost::asio::awaitable<void> request_handler(boost::asio::ip::tcp::socket socket) {
     // ReSharper disable once CppTooWideScope
     std::array<char, BUFFER_SIZE> buffer{};
     const auto req_raw = std::make_shared<std::vector<char> >();
     try {
         while (true) {
-            const std::size_t n = co_await socket.async_read_some(asio::buffer(buffer), asio::use_awaitable);
+            const std::size_t n = co_await socket.async_read_some(boost::asio::buffer(buffer), boost::asio::use_awaitable);
             req_raw->insert(req_raw->end(), buffer.begin(), buffer.begin() + n);
             buffer.fill('\0');
             if (BUFFER_SIZE > n || 0 > n) break;

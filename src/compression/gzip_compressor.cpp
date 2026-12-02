@@ -21,18 +21,18 @@ std::optional<std::string> GzipCompressor::get_algorithm_name() const {
     return "gzip";
 }
 
-asio::awaitable<void> GzipCompressor::compress(std::array<char, BUFFER_SIZE> input_buffer, std::size_t n) {
+boost::asio::awaitable<void> GzipCompressor::compress(std::array<char, BUFFER_SIZE> input_buffer, std::size_t n) {
     zs.next_in = reinterpret_cast<Bytef *>(input_buffer.data());
     zs.avail_in = n;
     co_await pump(Z_NO_FLUSH);
 }
 
-asio::awaitable<void> GzipCompressor::flush() {
+boost::asio::awaitable<void> GzipCompressor::flush() {
     zs.avail_in = 0;
     co_await pump(Z_FINISH);
 }
 
-asio::awaitable<void> GzipCompressor::pump(const int flush) {
+boost::asio::awaitable<void> GzipCompressor::pump(const int flush) {
     do {
         zs.next_out = this->out_buffer.data();
         zs.avail_out = this->out_buffer.size();
