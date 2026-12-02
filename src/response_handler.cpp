@@ -80,6 +80,37 @@ boost::asio::awaitable<void> response_handler(boost::asio::ip::tcp::socket socke
             co_await compressor->flush();
             co_await async_write(socket, boost::asio::buffer("0\r\n\r\n"), boost::asio::use_awaitable);
         }
+    } else if (std::filesystem::is_directory(request.path) && std::filesystem::exists(request.path + "/index.html")) {
+        auto path = request.path + "/index.html";
+        auto index = std::make_shared<std::ifstream>(path, std::ios::in);
+
+        auto headers = std::unordered_map<std::string, std::string>{};
+        auto content_len = std::filesystem::file_size(path);
+        auto can_compress = compressor != nullptr && Compressor::can_compress("text/html", content_len);
+        if (can_compress) {
+            headers[http::to_string(http::field::content_encoding)] = compressor->get_algorithm_name().value();
+            headers[http::to_string(http::field::transfer_encoding)] = "chunked";
+        } else {
+            headers[http::to_string(http::field::content_length)] = std::to_string(content_len);
+        }
+        headers[http::to_string(http::field::content_disposition)] =
+                "inline; filename=\"" + std::filesystem::path(path).filename().string() + "\"";
+        headers[http::to_string(http::field::content_type)] = "text/html";
+
+        auto response = FileHttpResponse(HttpStatus::OK, headers, index);
+        while (!response.is_closed()) {
+            const auto n = response.to_stream(buf);
+            if (can_compress && response.get_writing_status() != WRITING_META) {
+                co_await compressor->compress(*buf, n);
+            } else {
+                co_await async_write(socket, boost::asio::buffer(buf->data(), n), boost::asio::use_awaitable);
+            }
+        }
+
+        if (can_compress) {
+            co_await compressor->flush();
+            co_await async_write(socket, boost::asio::buffer("0\r\n\r\n"), boost::asio::use_awaitable);
+        }
     } else if (std::filesystem::is_directory(request.path) && file->is_open()) {
         auto dir_template = std::string(raw_directory_template, sizeof(raw_directory_template));
         if (request.path == cwd) {
