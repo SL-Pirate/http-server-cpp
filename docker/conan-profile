@@ -1,0 +1,15 @@
+[settings]
+arch=x86_64
+build_type=Release
+compiler=gcc
+compiler.cppstd=gnu23
+compiler.libcxx=libstdc++11
+compiler.version=16
+os=Linux
+
+[conf]
+tools.system.package_manager:mode=install
+tools.cmake.cmaketoolchain:generator=Ninja
+
+[options]
+boost/*:without_cobalt=True
