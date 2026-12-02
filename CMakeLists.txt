@@ -23,10 +23,12 @@ FetchContent_MakeAvailable(MimeTypes)
 find_package(Boost REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(CLI11 REQUIRED)
+find_package(brotli REQUIRED)
 
 target_link_libraries(http-server PUBLIC
         Boost::boost
         CLI11::CLI11
         MimeTypes
         ZLIB::ZLIB
+        brotli::brotli
 )

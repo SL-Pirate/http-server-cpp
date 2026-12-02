@@ -6,9 +6,13 @@
 
 #include <unordered_set>
 
+#include "compression/brotli_compressor.hpp"
 #include "compression/gzip_compressor.hpp"
 
 std::unique_ptr<Compressor> Compressor::factory(std::vector<std::string> accepted_algorithms, const Sink &sink) {
+    if (std::ranges::contains(accepted_algorithms, std::string_view("br"))) {
+        return std::make_unique<BrotliCompressor>(sink);
+    }
     if (std::ranges::contains(accepted_algorithms, std::string_view("gzip"))) {
         return std::make_unique<GzipCompressor>(sink);
     }

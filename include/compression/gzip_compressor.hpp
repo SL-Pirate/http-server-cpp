@@ -12,7 +12,6 @@
 class GzipCompressor : public Compressor {
     z_stream zs{};
     std::array<unsigned char, BUFFER_SIZE> out_buffer{};
-    Sink sink;
 
     boost::asio::awaitable<void> pump(int flush);
 

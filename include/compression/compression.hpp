@@ -13,6 +13,7 @@ public:
     using Sink = std::function<boost::asio::awaitable<void>(const unsigned char *, std::size_t)>;
 
 protected:
+    Sink sink;
     Compressor() = default;
 
 public:
