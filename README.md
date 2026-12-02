@@ -73,6 +73,41 @@ http-server -p 3000 /path/to/files
 
 Then open <http://localhost:8080> (or the port you chose).
 
+## Docker
+
+The examples use `podman`. They work the same with `docker`.
+
+Build the image:
+
+```sh
+podman build -t http-server .
+
+# use more threads for a faster build
+podman build -t http-server --build-arg BUILD_THREADS=8 .
+```
+
+The container serves `/opt` on port `8080`. Mount your files there:
+
+```sh
+podman run -d --name http-server -p 8080:8080 -v /path/to/files:/opt:ro http-server
+```
+
+To use another port, change the host side of `-p`, for example `-p 3000:8080`.
+
+### SELinux
+
+On hosts with SELinux (Fedora, RHEL), the container cannot read the mount by default. Add `Z` to the mount so it gets relabeled:
+
+```sh
+podman run -d --name http-server -p 8080:8080 -v /path/to/files:/opt:ro,Z http-server
+```
+
+Notes:
+
+- With rootless podman, the directory must be owned by your user. Otherwise the relabel fails.
+- Do not use `Z` on your home directory itself. Use a subdirectory like `~/www`.
+- If you cannot relabel the directory, use `--security-opt label=disable` instead of `Z`.
+
 ## Configuration
 
 Other settings are compile-time constants in `include/http_server.hpp`:
