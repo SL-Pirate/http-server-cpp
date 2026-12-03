@@ -18,13 +18,14 @@ RUN python3 -m venv .venv
 RUN .venv/bin/pip install conan
 
 COPY docker/conan-profile /root/.conan2/profiles/default
-COPY include/ ./include/
-COPY src/ ./src/
 COPY docker/CMakeLists.txt CMakeLists.txt
 COPY conanfile.txt .
-COPY directory.html .
 
 RUN .venv/bin/conan install --build=missing
+
+COPY include/ ./include/
+COPY src/ ./src/
+COPY directory.html .
 
 WORKDIR /server/build/
 
@@ -34,5 +35,6 @@ RUN cmake --build . -j${BUILD_THREADS}
 FROM gcr.io/distroless/base-debian13 AS RUNNER
 
 COPY --from=BUILDER /server/build/http-server /
+COPY docker/placeholder.html /opt/index.html
 
 CMD ["/http-server", "/opt/"]
